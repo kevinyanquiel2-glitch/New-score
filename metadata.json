@@ -1,0 +1,6 @@
+{
+  "name": "Beauty Score",
+  "description": "Clasificación estética facial de 1 a 100% offline con historial y estadísticas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
