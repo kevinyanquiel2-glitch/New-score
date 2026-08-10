@@ -100,6 +100,8 @@ fun MainScreen(
 
     var showPhotoSourceSheet by remember { mutableStateOf(false) }
 
+    var showLiveCameraClassifier by remember { mutableStateOf(false) }
+
     // ActivityResult Launchers
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
@@ -113,7 +115,7 @@ fun MainScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (isGranted) {
-            cameraLauncher.launch(null)
+            showLiveCameraClassifier = true
         }
     }
 
@@ -130,6 +132,14 @@ fun MainScreen(
             settingsState = settingsState,
             onUpdateSettings = { viewModel.updateSettings(it) },
             onBack = { viewModel.closeSettings() }
+        )
+    } else if (showLiveCameraClassifier) {
+        CameraClassificationScreen(
+            onClose = { showLiveCameraClassifier = false },
+            onCapture = { bitmap ->
+                showLiveCameraClassifier = false
+                viewModel.processCapturedBitmap(context, bitmap)
+            }
         )
     } else {
         FrostedPurpleBackground {
@@ -273,7 +283,46 @@ fun MainScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Option 1: Camera
+                    // Option 1: Live Scanner ML Kit
+                    Button(
+                        onClick = {
+                            showPhotoSourceSheet = false
+                            if (ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.CAMERA
+                                ) == PackageManager.PERMISSION_GRANTED
+                            ) {
+                                showLiveCameraClassifier = true
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("open_live_camera_option"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PurpleAccent,
+                            contentColor = WhitePure
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Escanear en tiempo real (ML Kit)",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Option 2: Quick Camera
                     Button(
                         onClick = {
                             showPhotoSourceSheet = false
@@ -293,17 +342,18 @@ fun MainScreen(
                             .testTag("open_camera_option"),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PurpleAccent,
+                            containerColor = Color(0x337C4DFF),
                             contentColor = WhitePure
                         )
                     ) {
                         Icon(
                             imageVector = Icons.Default.CameraAlt,
-                            contentDescription = null
+                            contentDescription = null,
+                            tint = Color(0xFFE040FB)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Tomar foto con cámara",
+                            text = "Foto rápida con cámara",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold
                             )
@@ -312,7 +362,7 @@ fun MainScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Option 2: Gallery
+                    // Option 3: Gallery
                     Button(
                         onClick = {
                             showPhotoSourceSheet = false

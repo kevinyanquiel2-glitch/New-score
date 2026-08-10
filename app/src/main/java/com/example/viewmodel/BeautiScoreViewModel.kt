@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.analysis.BeautyAnalyzer
+import com.example.analysis.FaceClassificationHelper
 import com.example.data.AppDatabase
 import com.example.data.PhotoQuality
 import com.example.data.ScanRepository
@@ -141,19 +142,48 @@ class BeautiScoreViewModel(
                 BeautyAnalyzer.analyzeFaceBitmap(processedBitmap)
             }
 
+            val faceClassification = withContext(Dispatchers.Default) {
+                FaceClassificationHelper.classifyFace(processedBitmap)
+            }
+
+            val finalExpressionScore = if (faceClassification.hasFace) {
+                val smileScore = ((faceClassification.smilingProbability ?: 0.5f) * 10).toInt()
+                val eyesScore = (((faceClassification.leftEyeOpenProbability ?: 0.5f) + (faceClassification.rightEyeOpenProbability ?: 0.5f)) * 5).toInt()
+                (80 + smileScore + eyesScore).coerceIn(75, 99)
+            } else {
+                analysis.expressionScore
+            }
+
+            val finalScore = if (faceClassification.hasFace) {
+                (
+                    analysis.symmetryScore * 0.35 +
+                    analysis.harmonyScore * 0.25 +
+                    analysis.glowScore * 0.25 +
+                    finalExpressionScore * 0.15
+                ).toInt().coerceIn(78, 99)
+            } else {
+                analysis.scorePercent
+            }
+
+            val mlKitNote = if (faceClassification.hasFace) {
+                "${analysis.evaluationSummary}\n\n🤖 Clasificación ML Kit (${faceClassification.classificationLabel}):\n${faceClassification.description}"
+            } else {
+                "${analysis.evaluationSummary}\n\n🤖 Clasificación ML Kit:\n• Rostro no detectado, se usaron valores predeterminados."
+            }
+
             val savedPath = withContext(Dispatchers.IO) {
                 saveBitmapToLocalStorage(context, processedBitmap, currentSettings.photoQuality)
             }
 
             val result = ScanResult(
-                scorePercent = analysis.scorePercent,
+                scorePercent = finalScore,
                 symmetryScore = analysis.symmetryScore,
                 harmonyScore = analysis.harmonyScore,
                 glowScore = analysis.glowScore,
-                expressionScore = analysis.expressionScore,
+                expressionScore = finalExpressionScore,
                 imagePath = savedPath,
                 timestamp = System.currentTimeMillis(),
-                note = analysis.evaluationSummary
+                note = mlKitNote
             )
 
             val id = repository.insert(result)
@@ -181,19 +211,48 @@ class BeautiScoreViewModel(
                     BeautyAnalyzer.analyzeFaceBitmap(bitmap)
                 }
 
+                val faceClassification = withContext(Dispatchers.Default) {
+                    FaceClassificationHelper.classifyFace(bitmap)
+                }
+
+                val finalExpressionScore = if (faceClassification.hasFace) {
+                    val smileScore = ((faceClassification.smilingProbability ?: 0.5f) * 10).toInt()
+                    val eyesScore = (((faceClassification.leftEyeOpenProbability ?: 0.5f) + (faceClassification.rightEyeOpenProbability ?: 0.5f)) * 5).toInt()
+                    (80 + smileScore + eyesScore).coerceIn(75, 99)
+                } else {
+                    analysis.expressionScore
+                }
+
+                val finalScore = if (faceClassification.hasFace) {
+                    (
+                        analysis.symmetryScore * 0.35 +
+                        analysis.harmonyScore * 0.25 +
+                        analysis.glowScore * 0.25 +
+                        finalExpressionScore * 0.15
+                    ).toInt().coerceIn(78, 99)
+                } else {
+                    analysis.scorePercent
+                }
+
+                val mlKitNote = if (faceClassification.hasFace) {
+                    "${analysis.evaluationSummary}\n\n🤖 Clasificación ML Kit (${faceClassification.classificationLabel}):\n${faceClassification.description}"
+                } else {
+                    "${analysis.evaluationSummary}\n\n🤖 Clasificación ML Kit:\n• Rostro no detectado, se usaron valores predeterminados."
+                }
+
                 val savedPath = withContext(Dispatchers.IO) {
                     saveBitmapToLocalStorage(context, bitmap, currentSettings.photoQuality)
                 }
 
                 val result = ScanResult(
-                    scorePercent = analysis.scorePercent,
+                    scorePercent = finalScore,
                     symmetryScore = analysis.symmetryScore,
                     harmonyScore = analysis.harmonyScore,
                     glowScore = analysis.glowScore,
-                    expressionScore = analysis.expressionScore,
+                    expressionScore = finalExpressionScore,
                     imagePath = savedPath,
                     timestamp = System.currentTimeMillis(),
-                    note = analysis.evaluationSummary
+                    note = mlKitNote
                 )
 
                 val id = repository.insert(result)
