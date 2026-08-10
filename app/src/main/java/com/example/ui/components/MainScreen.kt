@@ -153,7 +153,8 @@ fun MainScreen(
                 bottomBar = {
                     MainBottomNavigationBar(
                         selectedTab = selectedTab,
-                        onSelectTab = { index -> viewModel.setSelectedTab(index) }
+                        onSelectTab = { index -> viewModel.setSelectedTab(index) },
+                        strings = strings
                     )
                 }
             ) { innerPadding ->
@@ -580,7 +581,8 @@ private fun MainClassificationHome(
 @Composable
 private fun MainBottomNavigationBar(
     selectedTab: Int,
-    onSelectTab: (Int) -> Unit
+    onSelectTab: (Int) -> Unit,
+    strings: Map<String, String>
 ) {
     NavigationBar(
         modifier = Modifier
@@ -594,6 +596,10 @@ private fun MainBottomNavigationBar(
         containerColor = Color(0xF2180A33),
         contentColor = WhitePure
     ) {
+        val galleryText = strings["tab_gallery"] ?: "Galería"
+        val recordText = strings["tab_record"] ?: "Récord"
+        val statsText = strings["tab_stats"] ?: "Estadística"
+
         // 1. Galería
         NavigationBarItem(
             selected = selectedTab == 0,
@@ -601,12 +607,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = "Galería"
+                    contentDescription = galleryText
                 )
             },
             label = {
                 Text(
-                    text = "Galería",
+                    text = galleryText,
                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                 )
             },
@@ -627,12 +633,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.Leaderboard,
-                    contentDescription = "Récord"
+                    contentDescription = recordText
                 )
             },
             label = {
                 Text(
-                    text = "Récord",
+                    text = recordText,
                     fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                 )
             },
@@ -653,12 +659,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.BarChart,
-                    contentDescription = "Estadística"
+                    contentDescription = statsText
                 )
             },
             label = {
                 Text(
-                    text = "Estadística",
+                    text = statsText,
                     fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal
                 )
             },
