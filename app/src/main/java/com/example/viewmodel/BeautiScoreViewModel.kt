@@ -97,6 +97,10 @@ class BeautiScoreViewModel(
         _selectedTab.value = index
     }
 
+    fun selectScanResult(scan: ScanResult) {
+        _currentAnalysisResult.value = scan
+    }
+
     fun dismissCurrentResult() {
         _currentAnalysisResult.value = null
     }
