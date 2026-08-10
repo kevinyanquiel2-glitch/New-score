@@ -31,10 +31,11 @@ data class SettingsState(
     val shutterSound: Boolean = true,
     val saveToGallery: Boolean = true,
     val enableReminders: Boolean = true,
-    val reminderTime: String = "09:00",
+    val reminderTime: String = "08:00 AM",
     val enableChallenges: Boolean = true,
     val challengeType: String = "Reto 7 Días",
-    val language: AppLanguage = AppLanguage.ESPANOL
+    val language: AppLanguage = AppLanguage.ESPANOL,
+    val welcomeAccepted: Boolean = false
 )
 
 class SettingsPreferences(context: Context) {
@@ -51,12 +52,14 @@ class SettingsPreferences(context: Context) {
         val sound = prefs.getBoolean("shutter_sound", true)
         val saveGallery = prefs.getBoolean("save_gallery", true)
         val reminders = prefs.getBoolean("reminders", true)
-        val reminderTime = prefs.getString("reminder_time", "09:00") ?: "09:00"
+        val reminderTime = prefs.getString("reminder_time", "08:00 AM") ?: "08:00 AM"
         val challenges = prefs.getBoolean("challenges", true)
         val challengeType = prefs.getString("challenge_type", "Reto 7 Días") ?: "Reto 7 Días"
 
         val langCode = prefs.getString("language", AppLanguage.ESPANOL.code) ?: AppLanguage.ESPANOL.code
         val language = AppLanguage.entries.find { it.code == langCode } ?: AppLanguage.ESPANOL
+
+        val welcomeAccepted = prefs.getBoolean("welcome_accepted", false)
 
         return SettingsState(
             themeMode = themeMode,
@@ -67,7 +70,8 @@ class SettingsPreferences(context: Context) {
             reminderTime = reminderTime,
             enableChallenges = challenges,
             challengeType = challengeType,
-            language = language
+            language = language,
+            welcomeAccepted = welcomeAccepted
         )
     }
 
@@ -82,6 +86,7 @@ class SettingsPreferences(context: Context) {
             .putBoolean("challenges", state.enableChallenges)
             .putString("challenge_type", state.challengeType)
             .putString("language", state.language.code)
+            .putBoolean("welcome_accepted", state.welcomeAccepted)
             .apply()
     }
 }
@@ -113,6 +118,7 @@ object AppStrings {
                 "saved_changes" to "Cambios guardados correctamente",
                 "tab_gallery" to "Galería",
                 "tab_scan" to "Clasificar",
+                "tab_record" to "Récord",
                 "tab_stats" to "Estadísticas"
             )
             AppLanguage.INGLES -> mapOf(
@@ -139,6 +145,7 @@ object AppStrings {
                 "saved_changes" to "Settings updated successfully",
                 "tab_gallery" to "Gallery",
                 "tab_scan" to "Classify",
+                "tab_record" to "Record",
                 "tab_stats" to "Stats"
             )
             AppLanguage.ITALIANO -> mapOf(
@@ -165,6 +172,7 @@ object AppStrings {
                 "saved_changes" to "Impostazioni salvate con successo",
                 "tab_gallery" to "Galleria",
                 "tab_scan" to "Classifica",
+                "tab_record" to "Record",
                 "tab_stats" to "Statistiche"
             )
             AppLanguage.PORTUGUES -> mapOf(
@@ -191,6 +199,7 @@ object AppStrings {
                 "saved_changes" to "Configurações salvas com sucesso",
                 "tab_gallery" to "Galeria",
                 "tab_scan" to "Classificar",
+                "tab_record" to "Record",
                 "tab_stats" to "Estatísticas"
             )
             AppLanguage.FRANCES -> mapOf(
@@ -217,6 +226,7 @@ object AppStrings {
                 "saved_changes" to "Modifications enregistrées",
                 "tab_gallery" to "Galerie",
                 "tab_scan" to "Classer",
+                "tab_record" to "Record",
                 "tab_stats" to "Statistiques"
             )
             AppLanguage.ALEMAN -> mapOf(
@@ -243,6 +253,7 @@ object AppStrings {
                 "saved_changes" to "Einstellungen gespeichert",
                 "tab_gallery" to "Galerie",
                 "tab_scan" to "Bewerten",
+                "tab_record" to "Rekord",
                 "tab_stats" to "Statistiken"
             )
         }

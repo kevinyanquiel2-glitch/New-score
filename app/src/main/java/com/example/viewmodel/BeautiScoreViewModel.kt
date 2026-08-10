@@ -42,7 +42,7 @@ class BeautiScoreViewModel(
     private val _isSettingsVisible = MutableStateFlow(false)
     val isSettingsVisible: StateFlow<Boolean> = _isSettingsVisible.asStateFlow()
 
-    private val _isWelcomeVisible = MutableStateFlow(true)
+    private val _isWelcomeVisible = MutableStateFlow(!_settingsState.value.welcomeAccepted)
     val isWelcomeVisible: StateFlow<Boolean> = _isWelcomeVisible.asStateFlow()
 
     private val _selectedTab = MutableStateFlow(1) // Default to Main/Record screen
@@ -87,6 +87,7 @@ class BeautiScoreViewModel(
 
     fun acceptWelcome() {
         _isWelcomeVisible.value = false
+        updateSettings(_settingsState.value.copy(welcomeAccepted = true))
     }
 
     fun showWelcomeAgain() {
