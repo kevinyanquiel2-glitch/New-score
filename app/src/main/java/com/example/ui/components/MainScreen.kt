@@ -153,6 +153,7 @@ fun MainScreen(
                 bottomBar = {
                     MainBottomNavigationBar(
                         selectedTab = selectedTab,
+                        strings = strings,
                         onSelectTab = { index -> viewModel.setSelectedTab(index) }
                     )
                 }
@@ -166,7 +167,7 @@ fun MainScreen(
                     0 -> {
                         GalleryScreen(
                             scans = allScans,
-                            onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
+                            onSelectScan = { scan -> viewModel.selectScanResult(scan) },
                             onDeleteScan = { id -> viewModel.deleteScan(id) },
                             onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
@@ -177,7 +178,7 @@ fun MainScreen(
                         MainClassificationHome(
                             scans = topScans,
                             onStartClassification = { showPhotoSourceSheet = true },
-                            onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
+                            onSelectScan = { scan -> viewModel.selectScanResult(scan) },
                             onDeleteScan = { id -> viewModel.deleteScan(id) },
                             onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
@@ -580,6 +581,7 @@ private fun MainClassificationHome(
 @Composable
 private fun MainBottomNavigationBar(
     selectedTab: Int,
+    strings: Map<String, String>,
     onSelectTab: (Int) -> Unit
 ) {
     NavigationBar(
@@ -594,6 +596,10 @@ private fun MainBottomNavigationBar(
         containerColor = Color(0xF2180A33),
         contentColor = WhitePure
     ) {
+        val tabGallery = strings["tab_gallery"] ?: "Galería"
+        val tabScan = strings["tab_scan"] ?: "Récord"
+        val tabStats = strings["tab_stats"] ?: "Estadística"
+
         // 1. Galería
         NavigationBarItem(
             selected = selectedTab == 0,
@@ -601,12 +607,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.PhotoLibrary,
-                    contentDescription = "Galería"
+                    contentDescription = tabGallery
                 )
             },
             label = {
                 Text(
-                    text = "Galería",
+                    text = tabGallery,
                     fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                 )
             },
@@ -627,12 +633,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.Leaderboard,
-                    contentDescription = "Récord"
+                    contentDescription = tabScan
                 )
             },
             label = {
                 Text(
-                    text = "Récord",
+                    text = tabScan,
                     fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                 )
             },
@@ -653,12 +659,12 @@ private fun MainBottomNavigationBar(
             icon = {
                 Icon(
                     imageVector = Icons.Default.BarChart,
-                    contentDescription = "Estadística"
+                    contentDescription = tabStats
                 )
             },
             label = {
                 Text(
-                    text = "Estadística",
+                    text = tabStats,
                     fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal
                 )
             },
