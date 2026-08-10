@@ -3,7 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +58,8 @@ import java.util.Locale
 fun RecordScreen(
     topScans: List<ScanResult>,
     onSelectScan: (ScanResult) -> Unit,
-    onDeleteScan: (Long) -> Unit
+    onDeleteScan: (Long) -> Unit,
+    onShareScan: (ScanResult) -> Unit = {}
 ) {
     val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
@@ -95,7 +98,7 @@ fun RecordScreen(
                     )
                 )
                 Text(
-                    text = "Tus mejores puntuaciones registradas",
+                    text = "Tus mejores puntuaciones (Mantén presionado para compartir)",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = Color(0xFFD1C4E9)
                     )
@@ -150,7 +153,8 @@ fun RecordScreen(
                         scan = scan,
                         dateFormat = dateFormat,
                         onClick = { onSelectScan(scan) },
-                        onDelete = { onDeleteScan(scan.id) }
+                        onDelete = { onDeleteScan(scan.id) },
+                        onShare = { onShareScan(scan) }
                     )
                 }
             }
@@ -164,7 +168,8 @@ private fun RecordRankCard(
     scan: ScanResult,
     dateFormat: SimpleDateFormat,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onShare: () -> Unit
 ) {
     val rankBadgeColor = when (rankPosition) {
         1 -> Color(0xFFFFD700) // Gold
@@ -184,7 +189,12 @@ private fun RecordRankCard(
                 ) else Brush.linearGradient(listOf(Color(0x33B388FF), Color(0x1AFFFFFF))),
                 shape = RoundedCornerShape(20.dp)
             )
-            .clickable { onClick() }
+            .pointerInput(scan.id) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onShare() }
+                )
+            }
             .testTag("record_rank_item_$rankPosition"),
         colors = CardDefaults.cardColors(
             containerColor = Color(0x59200E42)
@@ -273,16 +283,30 @@ private fun RecordRankCard(
                 )
             }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Eliminar",
-                    tint = Color(0xFFEF9A9A),
-                    modifier = Modifier.size(18.dp)
-                )
+            Row {
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Compartir",
+                        tint = Color(0xFFB388FF),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Eliminar",
+                        tint = Color(0xFFEF9A9A),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
     }

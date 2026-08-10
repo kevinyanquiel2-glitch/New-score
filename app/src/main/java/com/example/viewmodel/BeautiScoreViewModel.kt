@@ -1,16 +1,22 @@
 package com.example.viewmodel
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaActionSound
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.analysis.BeautyAnalyzer
 import com.example.data.AppDatabase
+import com.example.data.PhotoQuality
 import com.example.data.ScanRepository
 import com.example.data.ScanResult
+import com.example.data.SettingsPreferences
+import com.example.data.SettingsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +28,18 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
-class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel() {
+class BeautiScoreViewModel(
+    private val repository: ScanRepository,
+    context: Context
+) : ViewModel() {
+
+    private val settingsPreferences = SettingsPreferences(context.applicationContext)
+
+    private val _settingsState = MutableStateFlow(settingsPreferences.loadSettings())
+    val settingsState: StateFlow<SettingsState> = _settingsState.asStateFlow()
+
+    private val _isSettingsVisible = MutableStateFlow(false)
+    val isSettingsVisible: StateFlow<Boolean> = _isSettingsVisible.asStateFlow()
 
     private val _isWelcomeVisible = MutableStateFlow(true)
     val isWelcomeVisible: StateFlow<Boolean> = _isWelcomeVisible.asStateFlow()
@@ -32,6 +49,9 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
 
     private val _currentAnalysisResult = MutableStateFlow<ScanResult?>(null)
     val currentAnalysisResult: StateFlow<ScanResult?> = _currentAnalysisResult.asStateFlow()
+
+    private val _shareScanState = MutableStateFlow<ScanResult?>(null)
+    val shareScanState: StateFlow<ScanResult?> = _shareScanState.asStateFlow()
 
     private val _isAnalyzing = MutableStateFlow(false)
     val isAnalyzing: StateFlow<Boolean> = _isAnalyzing.asStateFlow()
@@ -51,6 +71,19 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
     val totalCount: StateFlow<Int> = repository.totalCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    fun openSettings() {
+        _isSettingsVisible.value = true
+    }
+
+    fun closeSettings() {
+        _isSettingsVisible.value = false
+    }
+
+    fun updateSettings(newState: SettingsState) {
+        _settingsState.value = newState
+        settingsPreferences.saveSettings(newState)
+    }
+
     fun acceptWelcome() {
         _isWelcomeVisible.value = false
     }
@@ -67,15 +100,49 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
         _currentAnalysisResult.value = null
     }
 
-    fun processCapturedBitmap(context: Context, bitmap: Bitmap) {
+    fun openShareScan(scan: ScanResult) {
+        _shareScanState.value = scan
+    }
+
+    fun dismissShareScan() {
+        _shareScanState.value = null
+    }
+
+    fun processCapturedBitmap(context: Context, rawBitmap: Bitmap) {
         viewModelScope.launch {
+            val currentSettings = _settingsState.value
+
+            // Play shutter sound if enabled
+            if (currentSettings.shutterSound) {
+                try {
+                    val sound = MediaActionSound()
+                    sound.play(MediaActionSound.SHUTTER_CLICK)
+                } catch (_: Exception) {}
+            }
+
+            // Adjust photo quality according to setting
+            val processedBitmap = withContext(Dispatchers.Default) {
+                when (currentSettings.photoQuality) {
+                    PhotoQuality.ALTA -> rawBitmap
+                    PhotoQuality.MEDIA -> Bitmap.createScaledBitmap(rawBitmap, (rawBitmap.width * 0.75).toInt().coerceAtLeast(100), (rawBitmap.height * 0.75).toInt().coerceAtLeast(100), true)
+                    PhotoQuality.BAJA -> Bitmap.createScaledBitmap(rawBitmap, (rawBitmap.width * 0.50).toInt().coerceAtLeast(100), (rawBitmap.height * 0.50).toInt().coerceAtLeast(100), true)
+                }
+            }
+
+            // Save to public gallery if enabled
+            if (currentSettings.saveToGallery) {
+                withContext(Dispatchers.IO) {
+                    saveImageToPublicGallery(context, processedBitmap)
+                }
+            }
+
             _isAnalyzing.value = true
             val analysis = withContext(Dispatchers.Default) {
-                BeautyAnalyzer.analyzeFaceBitmap(bitmap)
+                BeautyAnalyzer.analyzeFaceBitmap(processedBitmap)
             }
 
             val savedPath = withContext(Dispatchers.IO) {
-                saveBitmapToLocalStorage(context, bitmap)
+                saveBitmapToLocalStorage(context, processedBitmap, currentSettings.photoQuality)
             }
 
             val result = ScanResult(
@@ -109,12 +176,13 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
             }
 
             if (bitmap != null) {
+                val currentSettings = _settingsState.value
                 val analysis = withContext(Dispatchers.Default) {
                     BeautyAnalyzer.analyzeFaceBitmap(bitmap)
                 }
 
                 val savedPath = withContext(Dispatchers.IO) {
-                    saveBitmapToLocalStorage(context, bitmap)
+                    saveBitmapToLocalStorage(context, bitmap, currentSettings.photoQuality)
                 }
 
                 val result = ScanResult(
@@ -143,11 +211,16 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
         }
     }
 
-    private fun saveBitmapToLocalStorage(context: Context, bitmap: Bitmap): String? {
+    private fun saveBitmapToLocalStorage(context: Context, bitmap: Bitmap, quality: PhotoQuality): String? {
         return try {
             val file = File(context.filesDir, "scan_${System.currentTimeMillis()}.jpg")
+            val compressQuality = when (quality) {
+                PhotoQuality.ALTA -> 95
+                PhotoQuality.MEDIA -> 75
+                PhotoQuality.BAJA -> 50
+            }
             FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                bitmap.compress(Bitmap.CompressFormat.JPEG, compressQuality, out)
             }
             file.absolutePath
         } catch (e: Exception) {
@@ -155,12 +228,30 @@ class BeautiScoreViewModel(private val repository: ScanRepository) : ViewModel()
         }
     }
 
+    private fun saveImageToPublicGallery(context: Context, bitmap: Bitmap) {
+        try {
+            val filename = "BeautyScore_${System.currentTimeMillis()}.jpg"
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BeautyScore")
+            }
+            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+            if (uri != null) {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val db = AppDatabase.getDatabase(context)
             val repo = ScanRepository(db.scanDao())
-            return BeautiScoreViewModel(repo) as T
+            return BeautiScoreViewModel(repo, context) as T
         }
     }
 }
+

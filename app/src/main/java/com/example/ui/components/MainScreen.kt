@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.AppStrings
 import com.example.data.ScanResult
 import com.example.ui.theme.PurpleAccent
 import com.example.ui.theme.PurplePrimary
@@ -81,9 +82,14 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
 
+    val settingsState by viewModel.settingsState.collectAsStateWithLifecycle()
+    val isSettingsVisible by viewModel.isSettingsVisible.collectAsStateWithLifecycle()
+    val strings = AppStrings.get(settingsState.language)
+
     val isWelcomeVisible by viewModel.isWelcomeVisible.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val currentAnalysisResult by viewModel.currentAnalysisResult.collectAsStateWithLifecycle()
+    val shareScanState by viewModel.shareScanState.collectAsStateWithLifecycle()
     val isAnalyzing by viewModel.isAnalyzing.collectAsStateWithLifecycle()
 
     val allScans by viewModel.allScans.collectAsStateWithLifecycle()
@@ -119,21 +125,28 @@ fun MainScreen(
         }
     }
 
-    FrostedPurpleBackground {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                MainTopAppBar(
-                    onOpenHelp = { viewModel.showWelcomeAgain() }
-                )
-            },
-            bottomBar = {
-                MainBottomNavigationBar(
-                    selectedTab = selectedTab,
-                    onSelectTab = { index -> viewModel.setSelectedTab(index) }
-                )
-            }
-        ) { innerPadding ->
+    if (isSettingsVisible) {
+        SettingsScreen(
+            settingsState = settingsState,
+            onUpdateSettings = { viewModel.updateSettings(it) },
+            onBack = { viewModel.closeSettings() }
+        )
+    } else {
+        FrostedPurpleBackground {
+            Scaffold(
+                containerColor = Color.Transparent,
+                topBar = {
+                    MainTopAppBar(
+                        onOpenSettings = { viewModel.openSettings() }
+                    )
+                },
+                bottomBar = {
+                    MainBottomNavigationBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { index -> viewModel.setSelectedTab(index) }
+                    )
+                }
+            ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -144,7 +157,8 @@ fun MainScreen(
                         GalleryScreen(
                             scans = allScans,
                             onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
-                            onDeleteScan = { id -> viewModel.deleteScan(id) }
+                            onDeleteScan = { id -> viewModel.deleteScan(id) },
+                            onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
                     }
 
@@ -154,7 +168,8 @@ fun MainScreen(
                             scans = topScans,
                             onStartClassification = { showPhotoSourceSheet = true },
                             onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
-                            onDeleteScan = { id -> viewModel.deleteScan(id) }
+                            onDeleteScan = { id -> viewModel.deleteScan(id) },
+                            onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
                     }
 
@@ -206,6 +221,7 @@ fun MainScreen(
                 }
             }
         }
+    }
 
         // Welcome Modal Dialog
         WelcomeDialog(
@@ -216,8 +232,17 @@ fun MainScreen(
         // Result Dialog Modal
         ScanResultDialog(
             scanResult = currentAnalysisResult,
-            onDismiss = { viewModel.dismissCurrentResult() }
+            onDismiss = { viewModel.dismissCurrentResult() },
+            onShareScan = { scan -> viewModel.openShareScan(scan) }
         )
+
+        // Share Scan Dialog
+        if (shareScanState != null) {
+            ShareScanDialog(
+                scan = shareScanState,
+                onDismiss = { viewModel.dismissShareScan() }
+            )
+        }
 
         // Photo Source Picker Sheet (Cámara / Galería)
         if (showPhotoSourceSheet) {
@@ -326,7 +351,7 @@ fun MainScreen(
 
 @Composable
 private fun MainTopAppBar(
-    onOpenHelp: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -366,14 +391,27 @@ private fun MainTopAppBar(
             )
         }
 
-        IconButton(
-            onClick = onOpenHelp,
-            modifier = Modifier.testTag("info_help_button")
+        // PURPLE BUTTON WITH "A" INITIAL FOR SETTINGS IN TOP RIGHT CORNER
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF9C27B0), Color(0xFF7C4DFF))
+                    )
+                )
+                .border(1.dp, Color(0xFFE040FB), CircleShape)
+                .clickable(onClick = onOpenSettings)
+                .testTag("settings_button_a"),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.HelpOutline,
-                contentDescription = "Información",
-                tint = Color(0xFFD1C4E9)
+            Text(
+                text = "A",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    color = WhitePure
+                )
             )
         }
     }
@@ -384,7 +422,8 @@ private fun MainClassificationHome(
     scans: List<ScanResult>,
     onStartClassification: () -> Unit,
     onSelectScan: (ScanResult) -> Unit,
-    onDeleteScan: (Long) -> Unit
+    onDeleteScan: (Long) -> Unit,
+    onShareScan: (ScanResult) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -482,7 +521,8 @@ private fun MainClassificationHome(
         RecordScreen(
             topScans = scans,
             onSelectScan = onSelectScan,
-            onDeleteScan = onDeleteScan
+            onDeleteScan = onDeleteScan,
+            onShareScan = onShareScan
         )
     }
 }

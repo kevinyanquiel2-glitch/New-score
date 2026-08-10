@@ -3,7 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +58,8 @@ import java.util.Locale
 fun GalleryScreen(
     scans: List<ScanResult>,
     onSelectScan: (ScanResult) -> Unit,
-    onDeleteScan: (Long) -> Unit
+    onDeleteScan: (Long) -> Unit,
+    onShareScan: (ScanResult) -> Unit = {}
 ) {
     val dateFormat = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
 
@@ -95,7 +98,7 @@ fun GalleryScreen(
                     )
                 )
                 Text(
-                    text = "Tus imágenes clasificadas (${scans.size})",
+                    text = "Tus imágenes clasificadas (${scans.size}) · Mantén presionada para compartir",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = Color(0xFFD1C4E9)
                     )
@@ -151,7 +154,8 @@ fun GalleryScreen(
                         scan = scan,
                         dateFormat = dateFormat,
                         onClick = { onSelectScan(scan) },
-                        onDelete = { onDeleteScan(scan.id) }
+                        onDelete = { onDeleteScan(scan.id) },
+                        onShare = { onShareScan(scan) }
                     )
                 }
             }
@@ -164,7 +168,8 @@ private fun GalleryCardItem(
     scan: ScanResult,
     dateFormat: SimpleDateFormat,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onShare: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -175,7 +180,12 @@ private fun GalleryCardItem(
                 Color(0x33B388FF),
                 RoundedCornerShape(20.dp)
             )
-            .clickable { onClick() }
+            .pointerInput(scan.id) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { onShare() }
+                )
+            }
             .testTag("gallery_item_${scan.id}"),
         colors = CardDefaults.cardColors(
             containerColor = Color(0x4D200E42)
@@ -238,7 +248,7 @@ private fun GalleryCardItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -246,20 +256,35 @@ private fun GalleryCardItem(
                     text = dateFormat.format(Date(scan.timestamp)),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = Color(0xFFD1C4E9),
-                        fontSize = 11.sp
-                    )
+                        fontSize = 10.sp
+                    ),
+                    modifier = Modifier.padding(start = 4.dp)
                 )
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Eliminar",
-                        tint = Color(0xFFEF9A9A),
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row {
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Compartir",
+                            tint = Color(0xFFB388FF),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar",
+                            tint = Color(0xFFEF9A9A),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
