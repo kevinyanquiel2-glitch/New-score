@@ -270,6 +270,10 @@ class BeautiScoreViewModel(
         }
     }
 
+    fun showScanResult(scan: ScanResult) {
+        _currentAnalysisResult.value = scan
+    }
+
     private fun saveBitmapToLocalStorage(context: Context, bitmap: Bitmap, quality: PhotoQuality): String? {
         return try {
             val file = File(context.filesDir, "scan_${System.currentTimeMillis()}.jpg")

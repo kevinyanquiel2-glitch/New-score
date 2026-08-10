@@ -166,7 +166,7 @@ fun MainScreen(
                     0 -> {
                         GalleryScreen(
                             scans = allScans,
-                            onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
+                            onSelectScan = { scan -> viewModel.showScanResult(scan) },
                             onDeleteScan = { id -> viewModel.deleteScan(id) },
                             onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
@@ -177,7 +177,7 @@ fun MainScreen(
                         MainClassificationHome(
                             scans = topScans,
                             onStartClassification = { showPhotoSourceSheet = true },
-                            onSelectScan = { scan -> viewModel.processImageUri(context, Uri.parse(scan.imagePath ?: "")) },
+                            onSelectScan = { scan -> viewModel.showScanResult(scan) },
                             onDeleteScan = { id -> viewModel.deleteScan(id) },
                             onShareScan = { scan -> viewModel.openShareScan(scan) }
                         )
