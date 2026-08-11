@@ -270,7 +270,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                listOf("08:00 AM", "14:00 PM", "20:00 PM").forEach { time ->
+                                listOf("08:00", "14:00", "20:00").forEach { time ->
                                     val isSelected = settingsState.reminderTime == time
                                     OutlinedButton(
                                         onClick = { onUpdateSettings(settingsState.copy(reminderTime = time)) },

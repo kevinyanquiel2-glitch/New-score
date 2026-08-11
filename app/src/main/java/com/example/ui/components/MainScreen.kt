@@ -127,10 +127,31 @@ fun MainScreen(
         }
     }
 
+    val postNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
     if (isSettingsVisible) {
         SettingsScreen(
             settingsState = settingsState,
-            onUpdateSettings = { viewModel.updateSettings(it) },
+            onUpdateSettings = { newState ->
+                val oldState = settingsState
+                val isActivatingReminders = newState.enableReminders && !oldState.enableReminders
+                val isActivatingChallenges = newState.enableChallenges && !oldState.enableChallenges
+
+                if (isActivatingReminders || isActivatingChallenges) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        if (ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            postNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
+                viewModel.updateSettings(newState)
+            },
             onBack = { viewModel.closeSettings() }
         )
     } else if (showLiveCameraClassifier) {
