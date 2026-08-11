@@ -31,7 +31,7 @@ import java.io.FileOutputStream
 
 class BeautiScoreViewModel(
     private val repository: ScanRepository,
-    context: Context
+    private val context: Context
 ) : ViewModel() {
 
     private val settingsPreferences = SettingsPreferences(context.applicationContext)
@@ -81,8 +81,104 @@ class BeautiScoreViewModel(
     }
 
     fun updateSettings(newState: SettingsState) {
+        val oldState = _settingsState.value
         _settingsState.value = newState
         settingsPreferences.saveSettings(newState)
+
+        val appContext = context.applicationContext
+
+        // Reminders WorkManager logic
+        if (newState.enableReminders) {
+            if (!oldState.enableReminders || oldState.reminderTime != newState.reminderTime) {
+                scheduleDailyReminder(appContext, newState.reminderTime)
+            }
+        } else {
+            if (oldState.enableReminders) {
+                cancelDailyReminder(appContext)
+            }
+        }
+
+        // Challenges WorkManager logic
+        if (newState.enableChallenges) {
+            if (!oldState.enableChallenges || oldState.challengeType != newState.challengeType) {
+                settingsPreferences.resetChallengeDay()
+                scheduleDailyChallenge(appContext, newState.challengeType)
+            }
+        } else {
+            if (oldState.enableChallenges) {
+                settingsPreferences.resetChallengeDay()
+                cancelDailyChallenge(appContext)
+            }
+        }
+    }
+
+    private fun scheduleDailyReminder(context: Context, reminderTime: String) {
+        val parts = reminderTime.split(":")
+        val hours = parts.getOrNull(0)?.toIntOrNull() ?: 8
+        val minutes = parts.getOrNull(1)?.toIntOrNull() ?: 0
+
+        val currentTime = java.util.Calendar.getInstance()
+        val targetTime = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hours)
+            set(java.util.Calendar.MINUTE, minutes)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+
+        if (targetTime.before(currentTime)) {
+            targetTime.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+
+        val initialDelayMs = targetTime.timeInMillis - currentTime.timeInMillis
+
+        val workRequest = androidx.work.PeriodicWorkRequestBuilder<com.example.notifications.ReminderWorker>(24, java.util.concurrent.TimeUnit.HOURS)
+            .setInitialDelay(initialDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .addTag("daily_reminder")
+            .build()
+
+        androidx.work.WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "daily_reminder",
+            androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+            workRequest
+        )
+    }
+
+    private fun cancelDailyReminder(context: Context) {
+        androidx.work.WorkManager.getInstance(context).cancelUniqueWork("daily_reminder")
+    }
+
+    private fun scheduleDailyChallenge(context: Context, challengeType: String) {
+        val currentTime = java.util.Calendar.getInstance()
+        val targetTime = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 12) // Predeterminado a mediodía
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+
+        if (targetTime.before(currentTime)) {
+            targetTime.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+
+        val initialDelayMs = targetTime.timeInMillis - currentTime.timeInMillis
+
+        val data = androidx.work.workDataOf("challenge_type" to challengeType)
+
+        val workRequest = androidx.work.PeriodicWorkRequestBuilder<com.example.notifications.ChallengeWorker>(24, java.util.concurrent.TimeUnit.HOURS)
+            .setInputData(data)
+            .setInitialDelay(initialDelayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .addTag("daily_challenge")
+            .build()
+
+        androidx.work.WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "daily_challenge",
+            androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+            workRequest
+        )
+    }
+
+    private fun cancelDailyChallenge(context: Context) {
+        androidx.work.WorkManager.getInstance(context).cancelUniqueWork("daily_challenge")
     }
 
     fun acceptWelcome() {

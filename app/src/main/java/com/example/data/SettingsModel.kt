@@ -31,7 +31,7 @@ data class SettingsState(
     val shutterSound: Boolean = true,
     val saveToGallery: Boolean = true,
     val enableReminders: Boolean = true,
-    val reminderTime: String = "08:00 AM",
+    val reminderTime: String = "08:00",
     val enableChallenges: Boolean = true,
     val challengeType: String = "Reto 7 Días",
     val language: AppLanguage = AppLanguage.ESPANOL,
@@ -52,7 +52,7 @@ class SettingsPreferences(context: Context) {
         val sound = prefs.getBoolean("shutter_sound", true)
         val saveGallery = prefs.getBoolean("save_gallery", true)
         val reminders = prefs.getBoolean("reminders", true)
-        val reminderTime = prefs.getString("reminder_time", "08:00 AM") ?: "08:00 AM"
+        val reminderTime = prefs.getString("reminder_time", "08:00") ?: "08:00"
         val challenges = prefs.getBoolean("challenges", true)
         val challengeType = prefs.getString("challenge_type", "Reto 7 Días") ?: "Reto 7 Días"
 
@@ -88,6 +88,21 @@ class SettingsPreferences(context: Context) {
             .putString("language", state.language.code)
             .putBoolean("welcome_accepted", state.welcomeAccepted)
             .apply()
+    }
+
+    fun incrementChallengeDay(): Int {
+        val current = prefs.getInt("challenge_day", 0)
+        val next = current + 1
+        prefs.edit().putInt("challenge_day", next).apply()
+        return next
+    }
+
+    fun getChallengeDay(): Int {
+        return prefs.getInt("challenge_day", 0)
+    }
+
+    fun resetChallengeDay() {
+        prefs.edit().putInt("challenge_day", 0).apply()
     }
 }
 
